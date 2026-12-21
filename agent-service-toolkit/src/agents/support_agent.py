@@ -20,6 +20,7 @@ from mcp.client.stdio import stdio_client
 from support_excerpt import excerpt
 
 KNOWLEDGE = os.getenv("KNOWLEDGE_URL", "http://127.0.0.1:8782").rstrip("/")
+KNOWLEDGE_PUBLIC = os.getenv("KNOWLEDGE_PUBLIC_URL", KNOWLEDGE).rstrip("/")
 SERVER = Path(__file__).resolve().parents[1] / "ticket_server.py"
 logger = logging.getLogger(__name__)
 
@@ -105,7 +106,7 @@ async def retrieve(issue, records=None):
         page = re.search(r"第\s*(\d+)\s*页", src["section"])
         if url.startswith("/api/knowledge/obs/"):
             fragment = "#page=" + page[1] if page else ""
-            label = f"[{label}]({KNOWLEDGE}{url}{fragment})"
+            label = f"[{label}]({KNOWLEDGE_PUBLIC}{url}{fragment})"
         lines.append(f"{label}\n\n> {excerpt(issue, src['text'])}")
     note = "关键条件未核实" if refine(issue, sources) else "需核对适用条件"
     return f"**知页检索结果** · {label_mode} · {note}\n\n" + "\n\n".join(lines), "；".join(refs)

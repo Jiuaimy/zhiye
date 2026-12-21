@@ -15,3 +15,4 @@
 *.gguf
 *.pdf
 *.log
+docker-data/

@@ -14,7 +14,7 @@
 | 2 | 补充错误码 403 | 将错误码与上一轮问题结合，重新检索并摘录相关排查依据 |
 | 3 | 帮我创建工单 | 进入工单流程，缺少信息时追问，齐备后展示草稿 |
 | 4 | 点击确认 | LangGraph 恢复工作流，经 MCP 创建工单并读取回执。重复提交复用原工单 |
-| 5 | 查询刚才返回的工单号 | 读取当前会话下的工单记录，返回状态 |
+| 5 | 查询工单 | 读取当前会话的工单，返回工单号和状态 |
 
 工单仅写入本机 SQLite，用于演示交接与状态查询。界面的「待处理」是本地状态，完整演示截至工单回查。
 
@@ -41,71 +41,36 @@ flowchart LR
 - **检索与溯源** · PDF 按物理页提取，并在页内分块。片段正文、页码、文档路径与稠密、稀疏向量一起入库。语义召回覆盖改写，BM25 保留错误码、工具名等精确线索，通过 RRF 融合后再用 BGE Reranker 排序。
 - **工单写入** · 会话令牌保护网关访问。用户确认后才调用 MCP 写入，SQLite 唯一约束处理重复提交，随后读取回执，工单查询按会话范围执行。
 
-## 快速验证
+## Docker Compose 快速开始
 
-以下以 Windows PowerShell 和 Python 3.13 为例。先克隆本仓库并在仓库根目录执行。离线单测覆盖检索持久化、客服工作流、取消、重复提交、跨会话隔离和回执丢失，无需下载手册或模型。
+需要已运行的 Docker Engine 和 Docker Compose。知识库、客服网关、Streamlit 和 llama.cpp 在同一套 Compose 中运行，宿主机只需提供公开手册和本地模型文件。第一次体验可只准备一份 OBS《常见问题》。
 
-```powershell
-py -3.13 -m venv agent-service-toolkit/.venv
-py -3.13 -m venv enterprise-knowledge-rag/.venv
-$tk = '.\agent-service-toolkit\.venv\Scripts\python.exe'
-& $tk -m pip install -r agent-service-toolkit/requirements.txt
-& $tk -m unittest discover -s agent-service-toolkit/tests -p 'test_*.py'
-Push-Location enterprise-knowledge-rag
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m unittest discover -s tests
-Pop-Location
-```
+### 准备输入文件
 
-## 跑完整流程
+克隆仓库后，在仓库根目录下按下表放置文件。目录不存在时先创建。
 
-### 1. 建知识库并启动检索服务
-
-将 OBS PDF 放进 `enterprise-knowledge-rag/data/knowledge/obs/`。体验时可以只下载《常见问题》，复测时需要按评测说明准备同一批语料。 [华为云 OBS 官方下载中心](https://support.huaweicloud.com/download_obs/index.html)
-
-| 模型文件 | 相对 `enterprise-knowledge-rag/` 的位置 |
+| 输入 | 文件位置 |
 | --- | --- |
-| [BGE-small-zh ONNX](https://huggingface.co/Qdrant/bge-small-zh-v1.5/tree/46fbe35fd4374a00fee7de77dfddaeb6dd6a2c59) 的 `model_optimized.onnx` 和 `tokenizer.json` | 自选目录，用 `OBS_QDRANT_SMALL_MODEL` 指定 |
-| [BGE Reranker v2 M3 INT8](https://huggingface.co/onnx-community/bge-reranker-v2-m3-ONNX/tree/6f5ff65298512715a1e669753bc754d2bc8f367b) 的 `onnx/model_int8.onnx` 和 `tokenizer.json` | `data/embeddings/reranker-v2-m3-int8/`，将 ONNX 文件命名为 `model.onnx` |
+| [华为云 OBS 手册](https://support.huaweicloud.com/download_obs/index.html) | `docker-data/obs/*.pdf` |
+| [BGE-small-zh ONNX](https://huggingface.co/Qdrant/bge-small-zh-v1.5/tree/46fbe35fd4374a00fee7de77dfddaeb6dd6a2c59) | `docker-data/models/embedding/model_optimized.onnx` 和同目录的 `tokenizer.json` |
+| [BGE Reranker v2 M3 INT8](https://huggingface.co/onnx-community/bge-reranker-v2-m3-ONNX/tree/6f5ff65298512715a1e669753bc754d2bc8f367b) | 将 `onnx/model_int8.onnx` 放到 `docker-data/models/reranker/model.onnx`，同目录放置 `tokenizer.json` |
+| [Qwen2.5-1.5B-Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) | `docker-data/models/qwen2.5-1.5b-instruct-q4_k_m.gguf` |
 
-```powershell
-cd enterprise-knowledge-rag
-$env:OBS_QDRANT_ENCODER = 'bge-small-zh-v1.5'
-$env:OBS_QDRANT_SMALL_MODEL = 'C:\path\to\bge-small-zh'
-$env:OBS_VECTOR_BACKEND = 'qdrant'
-.\.venv\Scripts\python.exe knowledge.py
-.\.venv\Scripts\python.exe obs_qdrant.py build
-.\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8792
+### 建索引并启动
+
+```sh
+docker compose run --rm --build knowledge python obs_qdrant.py build
+docker compose up --build --wait
+docker compose ps
 ```
 
-单个 Qdrant Local 索引同一时间由一个进程打开。更换 PDF 或编码模型时，设置新的 `OBS_QDRANT_PATH` 建库，启动时使用同一组配置。首次构建与语料规模和 CPU 有关。
+打开 [客服页](http://127.0.0.1:18503) 体验。也可访问 [客服 API](http://127.0.0.1:18086/docs) 和 [知识库 API](http://127.0.0.1:18792/docs)。客户端点击引用时会打开宿主机可访问的 PDF 原页。默认端口仅绑定 `127.0.0.1`。可通过环境变量 `ZHIYE_UI_PORT`、`ZHIYE_GATEWAY_PORT` 和 `ZHIYE_KNOWLEDGE_PORT` 调整端口。
 
-### 2. 启动本地模型
+输入文件以只读方式挂载。Qdrant 片段索引、SQLite 会话和工单存放在 Docker 命名卷中。运行 `docker compose down` 停止服务并保留数据。原索引只允许一个进程打开，重复构建前先停止知识库。如果更换输入文件，可用另一个 Compose 项目名（例如 `docker compose -p zhiye-next …`）在独立卷中建库。
 
-准备 [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) 的 `llama-server` 与 [Qwen2.5-1.5B-Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF)。下面的两个路径按下载位置替换。
+构建时若 PyPI 下载较慢，可通过 `ZHIYE_PIP_INDEX_URL` 指定可访问的镜像源。需要直接调试 Python 或运行离线单测时，见 [Windows 原生启动](docs/native.md)。
 
-```powershell
-& 'C:\path\to\llama-server.exe' -m 'C:\path\to\qwen2.5-1.5b-instruct-q4_k_m.gguf' --alias obs-qwen --host 127.0.0.1 --port 8785 --jinja
-```
-
-### 3. 启动客服网关和界面
-
-从仓库根目录打开两个终端，分别运行网关和界面。
-
-```powershell
-$env:KNOWLEDGE_URL = 'http://127.0.0.1:8792'
-$env:LLM_BASE_URL = 'http://127.0.0.1:8785/v1'
-$env:LLM_MODEL = 'obs-qwen'
-$env:LLM_RESPONSE_FORMAT = 'json_schema'
-$env:LLM_API_KEY = ''
-.\agent-service-toolkit\.venv\Scripts\python.exe -m uvicorn support_api:app --app-dir agent-service-toolkit/src --host 127.0.0.1 --port 8086
-```
-
-```powershell
-.\agent-service-toolkit\.venv\Scripts\python.exe -m streamlit run agent-service-toolkit/src/support_ui.py --server.address 127.0.0.1 --server.port 8503 --browser.gatherUsageStats false
-```
-
-[打开客服页](http://127.0.0.1:8503) · [客服 API](http://127.0.0.1:8086/docs) · [知识库 API](http://127.0.0.1:8792/docs)
+Docker 烟测使用《常见问题》的 241 个片段，已验证混合检索、PDF 原页下载、确认建单、回查及服务重启后持久化。
 
 ## 独立百题评测
 

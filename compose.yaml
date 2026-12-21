@@ -1,0 +1,109 @@
+name: zhiye
+
+services:
+  knowledge:
+    build:
+      context: ./enterprise-knowledge-rag
+      args:
+        PIP_INDEX_URL: ${ZHIYE_PIP_INDEX_URL:-https://pypi.org/simple}
+    environment:
+      RAG_MODEL: ""
+      OBS_VECTOR_BACKEND: qdrant
+      OBS_QDRANT_ENCODER: bge-small-zh-v1.5
+      OBS_QDRANT_SMALL_MODEL: /models/embedding
+      OBS_QDRANT_PATH: /var/lib/zhiye/index
+    volumes:
+      - type: bind
+        source: ${ZHIYE_DATA_DIR:-./docker-data}/obs
+        target: /app/data/knowledge/obs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${ZHIYE_DATA_DIR:-./docker-data}/models/embedding
+        target: /models/embedding
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${ZHIYE_DATA_DIR:-./docker-data}/models/reranker
+        target: /app/data/embeddings/reranker-v2-m3-int8
+        read_only: true
+        bind:
+          create_host_path: false
+      - obs-index:/var/lib/zhiye/index
+    ports:
+      - "127.0.0.1:${ZHIYE_KNOWLEDGE_PORT:-18792}:8792"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from pathlib import Path; from urllib.request import urlopen; assert Path('/var/lib/zhiye/index/ready.json').is_file(); urlopen('http://127.0.0.1:8792/openapi.json', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  model:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:535b0b2eb8e184668698ebe8204f86ed5e57825965fc5b81b9992c556822e6b9
+    command: ["-m", "/models/model.gguf", "--alias", "obs-qwen", "--host", "0.0.0.0", "--port", "8785", "-c", "8192", "--jinja"]
+    volumes:
+      - type: bind
+        source: ${ZHIYE_DATA_DIR:-./docker-data}/models/qwen2.5-1.5b-instruct-q4_k_m.gguf
+        target: /models/model.gguf
+        read_only: true
+        bind:
+          create_host_path: false
+
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://127.0.0.1:8785/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+      start_period: 20s
+
+  gateway:
+    build:
+      context: ./agent-service-toolkit
+      args:
+        PIP_INDEX_URL: ${ZHIYE_PIP_INDEX_URL:-https://pypi.org/simple}
+    image: zhiye-support:local
+    environment:
+      KNOWLEDGE_URL: http://knowledge:8792
+      KNOWLEDGE_PUBLIC_URL: http://127.0.0.1:${ZHIYE_KNOWLEDGE_PORT:-18792}
+      LLM_BASE_URL: http://model:8785/v1
+      LLM_MODEL: obs-qwen
+      LLM_RESPONSE_FORMAT: json_schema
+      SUPPORT_HOME: /var/lib/zhiye/support
+    depends_on:
+      knowledge:
+        condition: service_healthy
+      model:
+        condition: service_healthy
+    volumes:
+      - support-state:/var/lib/zhiye/support
+    ports:
+      - "127.0.0.1:${ZHIYE_GATEWAY_PORT:-18086}:8086"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8086/openapi.json', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  support-ui:
+    image: zhiye-support:local
+    pull_policy: never
+    command: ["streamlit", "run", "src/support_ui.py", "--server.address", "0.0.0.0", "--server.port", "8503", "--server.headless=true", "--browser.gatherUsageStats=false"]
+    environment:
+      SUPPORT_API_URL: http://gateway:8086
+    depends_on:
+      gateway:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ZHIYE_UI_PORT:-18503}:8503"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8503/_stcore/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  obs-index:
+  support-state:
