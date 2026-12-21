@@ -1,0 +1,11 @@
+* text eol=lf
+enterprise-knowledge-rag/holdout/questions.txt -text whitespace=cr-at-eol,-blank-at-eof
+enterprise-knowledge-rag/holdout/audit.py -text whitespace=cr-at-eol,-blank-at-eof
+enterprise-knowledge-rag/evaluation/* -text whitespace=cr-at-eol,-blank-at-eof
+enterprise-knowledge-rag/vector_search.py -text whitespace=cr-at-eol,-blank-at-eof
+enterprise-knowledge-rag/holdout/qdrant100.py -text whitespace=cr-at-eol,-blank-at-eof
+enterprise-knowledge-rag/holdout/frozen.json -text whitespace=cr-at-eol,-blank-at-eof
+agent-service-toolkit/src/support_api.py -text whitespace=cr-at-eol,-blank-at-eof
+agent-service-toolkit/src/support_router.py -text whitespace=cr-at-eol,-blank-at-eof
+agent-service-toolkit/src/support_excerpt.py -text whitespace=cr-at-eol,-blank-at-eof
+agent-service-toolkit/src/agents/support_agent.py -text whitespace=cr-at-eol,-blank-at-eof

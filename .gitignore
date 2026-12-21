@@ -1,0 +1,17 @@
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv/
+**/__pycache__/
+**/.support/
+**/.local-model/
+**/data/
+**/node_modules/
+**/dist/
+.run/
+验收结果/
+*.sqlite*
+*.onnx
+*.gguf
+*.pdf
+*.log
