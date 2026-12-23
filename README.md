@@ -4,7 +4,7 @@
 
 知页以华为云 OBS 公开手册为语料，演示从技术文档自助排查到工单交接的完整流程。适合用来复现片段级混合检索、带依据的客服回复，以及需要用户确认的工具写入。
 
-**Python 3.13 · FastAPI · Vue 3 · TypeScript · LangGraph · Qdrant · ONNX Runtime · MCP · SQLite**
+**Python 3.13 · FastAPI · Vue 3 · TypeScript · Vite · LangGraph · Qdrant · ONNX Runtime · MCP · SQLite**
 
 ## 试一遍
 
@@ -43,7 +43,7 @@ flowchart LR
 
 ## Docker Compose 快速开始
 
-需要已运行的 Docker Engine 和 Docker Compose。知识库、客服网关和 llama.cpp 在同一套 Compose 中运行，网关同时托管 Vue 前端，宿主机只需提供公开手册和本地模型文件。第一次体验可只准备一份 OBS《常见问题》。
+需要已运行的 Docker Engine 和 Docker Compose。Docker Compose 启动知识库、客服网关和 llama.cpp。构建时用 Node.js 和 Vite 打包 Vue 前端，运行时由 FastAPI 同源提供页面和会话 API。宿主机只需准备 Docker、公开手册和模型文件。第一次体验可只准备一份 OBS《常见问题》。
 
 ### 准备输入文件
 
@@ -68,7 +68,19 @@ docker compose ps
 
 输入文件以只读方式挂载。Qdrant 片段索引、SQLite 会话和工单存放在 Docker 命名卷中。运行 `docker compose down` 停止服务并保留数据。原索引只允许一个进程打开，重复构建前先停止知识库。如果更换输入文件，可用另一个 Compose 项目名（例如 `docker compose -p zhiye-next …`）在独立卷中建库。
 
-构建时若 PyPI 下载较慢，可通过 `ZHIYE_PIP_INDEX_URL` 指定可访问的镜像源。需要直接调试 Python 或运行离线单测时，见 [Windows 原生启动](docs/native.md)。
+构建时若 PyPI 下载较慢，可通过 `ZHIYE_PIP_INDEX_URL` 指定可访问的镜像源。
+
+### 前端本地开发
+
+使用 Node.js 24，在仓库根目录执行：
+
+~~~sh
+cd frontend
+npm ci
+npm run dev
+~~~
+
+打开 [Vite 开发页面](http://127.0.0.1:5173)。Vite 默认将会话请求代理到 Windows 原生网关 `http://127.0.0.1:8086`。如果网关已由 Docker Compose 启动，在同一终端先将环境变量 `SUPPORT_API_URL` 设为 `http://127.0.0.1:18086`，再运行 `npm run dev`。完整原生启动及离线单测见 [Windows 原生启动](docs/native.md)。
 
 Docker 烟测使用《常见问题》的 241 个片段，已验证混合检索、PDF 原页下载、确认建单、回查及服务重启后持久化。
 
@@ -97,4 +109,4 @@ Docker 烟测使用《常见问题》的 241 个片段，已验证混合检索�
 | 文档导入、片段检索及重排 | [知识库 API](enterprise-knowledge-rag/app.py) · [Qdrant 片段索引](enterprise-knowledge-rag/obs_qdrant.py) |
 | 冻结题集与复跑 | [题集](enterprise-knowledge-rag/holdout/questions.txt) · [跑测脚本](enterprise-knowledge-rag/holdout/qdrant100.py) |
 
-项目从 Agent Service Toolkit 的 FastAPI、Streamlit 和 LangGraph 服务结构起步，新增面向 OBS 的客服工作流、MCP 工单、本地幂等写入，以及独立的手册检索与评测服务。上游的 MIT 许可声明保留在子目录。 [上游基线 44b86c6](https://github.com/JoshuaC215/agent-service-toolkit/tree/44b86c6) · [上游许可](agent-service-toolkit/LICENSE)
+项目从 Agent Service Toolkit 的 FastAPI 和 LangGraph 服务骨架起步，新增面向 OBS 的客服工作流、MCP 工单、本地幂等写入，以及独立的手册检索与评测服务。上游的 MIT 许可声明保留在子目录。 [上游基线 44b86c6](https://github.com/JoshuaC215/agent-service-toolkit/tree/44b86c6) · [上游许可](agent-service-toolkit/LICENSE)
