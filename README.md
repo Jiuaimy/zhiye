@@ -4,7 +4,7 @@
 
 知页以华为云 OBS 公开手册为语料，演示从技术文档自助排查到工单交接的完整流程。适合用来复现片段级混合检索、带依据的客服回复，以及需要用户确认的工具写入。
 
-**Python 3.13 · FastAPI · Streamlit · LangGraph · Qdrant · ONNX Runtime · MCP · SQLite**
+**Python 3.13 · FastAPI · Vue 3 · TypeScript · LangGraph · Qdrant · ONNX Runtime · MCP · SQLite**
 
 ## 试一遍
 
@@ -22,7 +22,7 @@
 
 ```mermaid
 flowchart LR
-    UI["Streamlit 客服页"] --> API["FastAPI 会话网关"]
+    UI["Vue 3 客服页"] --> API["FastAPI 会话网关"]
     API --> G["LangGraph 状态图"]
     G --- STATE[("SQLite 会话检查点")]
     G -->|"查手册"| KB["FastAPI 知识库"]
@@ -43,7 +43,7 @@ flowchart LR
 
 ## Docker Compose 快速开始
 
-需要已运行的 Docker Engine 和 Docker Compose。知识库、客服网关、Streamlit 和 llama.cpp 在同一套 Compose 中运行，宿主机只需提供公开手册和本地模型文件。第一次体验可只准备一份 OBS《常见问题》。
+需要已运行的 Docker Engine 和 Docker Compose。知识库、客服网关和 llama.cpp 在同一套 Compose 中运行，网关同时托管 Vue 前端，宿主机只需提供公开手册和本地模型文件。第一次体验可只准备一份 OBS《常见问题》。
 
 ### 准备输入文件
 
@@ -91,6 +91,7 @@ Docker 烟测使用《常见问题》的 241 个片段，已验证混合检索�
 
 | 内容 | 入口 |
 | --- | --- |
+| Vue 3 客服界面 | [App.vue](frontend/src/App.vue) · [会话 API 客户端](frontend/src/api.ts) |
 | 客服会话、分流及 LangGraph 编排 | [support_api.py](agent-service-toolkit/src/support_api.py) · [support_router.py](agent-service-toolkit/src/support_router.py) · [support_agent.py](agent-service-toolkit/src/agents/support_agent.py) |
 | MCP 工单与幂等写入 | [ticket_server.py](agent-service-toolkit/src/ticket_server.py) |
 | 文档导入、片段检索及重排 | [知识库 API](enterprise-knowledge-rag/app.py) · [Qdrant 片段索引](enterprise-knowledge-rag/obs_qdrant.py) |

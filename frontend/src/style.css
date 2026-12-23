@@ -1,0 +1,80 @@
+* { box-sizing: border-box; }
+:root { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; color: #16243b; background: #f6f8fb; font-synthesis: none; }
+body { margin: 0; }
+button, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .52; }
+button:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid #428aff; outline-offset: 3px; }
+.shell { height: 100dvh; display: grid; grid-template-columns: 244px minmax(0, 1fr); }
+.sidebar { min-height: 0; display: flex; flex-direction: column; gap: 24px; color: #dce7f7; background: #13243e; padding: 27px 19px 19px; }
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 6px; }
+.brand-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 11px; background: #377de8; color: white; font-size: 19px; font-weight: 700; }
+.brand strong { display: block; color: white; font-size: 20px; }
+.brand div span, .side-footer { font-size: 12px; color: #aebed6; }
+.new-chat { text-align: left; width: 100%; color: #edf4ff; background: #223957; border: 1px solid #395476; border-radius: 9px; padding: 10px 12px; }
+.new-chat:hover:not(:disabled) { background: #2a466d; }
+.new-chat span { margin-right: 5px; }
+.side-group h2, summary { margin: 0 0 9px; font-size: 13px; font-weight: 700; }
+.side-group p { color: #b5c8e3; font-size: 13px; overflow-wrap: anywhere; margin: 5px 0; }
+.trace { min-height: 0; overflow: auto; }
+summary { cursor: pointer; padding: 4px 2px; }
+summary span { float: right; color: #aebed6; }
+.trace ol { padding: 0; margin: 0; list-style: none; }
+.trace li { padding: 10px 2px; border-bottom: 1px solid #304563; font-size: 13px; }
+.trace small { display: block; margin-top: 4px; color: #b1c4df; overflow-wrap: anywhere; }
+.side-footer { margin-top: auto; }
+.workspace { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fff; border-bottom: 1px solid #e3e9f2; padding: 17px 26px; }
+.topbar h1 { font-size: 18px; margin: 0; }
+.status { color: #465976; font-size: 12px; display: flex; gap: 7px; align-items: center; white-space: nowrap; }
+.status::before { content: ''; height: 7px; width: 7px; border-radius: 50%; background: #8692a5; }
+.status.online::before { background: #087c5e; }
+.feed { overflow: auto; min-height: 0; }
+.content, .bottom { max-width: 902px; margin: 0 auto; width: 100%; padding: 23px 25px; }
+.welcome { padding: clamp(20px, 8vh, 95px) 0 22px; }
+.welcome h2 { margin: 16px 0 8px; font-size: clamp(23px, 4vw, 34px); letter-spacing: -.03em; }
+.welcome p { margin: 0; color: #506482; }
+.welcome-mark { background: #e2edfe; height: 46px; width: 46px; border-radius: 13px; padding: 12px; display: grid; gap: 4px; }
+.welcome-mark span { display: block; height: 3px; border-radius: 2px; background: #316dc7; }
+.welcome-mark span:last-child { width: 65%; }
+.examples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 25px; }
+.examples button { padding: 14px; background: #fff; color: #172d4d; border: 1px solid #dbe4f0; border-radius: 11px; text-align: left; }
+.examples button:hover:not(:disabled) { border-color: #4481db; background: #f1f6ff; }
+.examples small { display: block; margin-top: 5px; color: #526784; }
+.turn { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 19px; }
+.avatar { display: grid; place-items: center; background: #dfeaff; color: #255daf; font-weight: 700; margin-top: 2px; width: 34px; height: 34px; border-radius: 9px; flex: none; }
+.user .avatar { background: #e8edf4; color: #3d526c; }
+.bubble { min-width: 0; background: white; border: 1px solid #e0e7f0; border-radius: 11px; padding: 13px 15px; overflow-wrap: anywhere; }
+.user .bubble { background: #ebf3ff; border-color: #dbe9fc; }
+.speaker { color: #536984; font-size: 12px; margin-bottom: 5px; }
+.plain { white-space: pre-wrap; }
+.markdown { line-height: 1.65; }
+.markdown p { margin: 0 0 8px; }
+.markdown > :last-child, .markdown blockquote > :last-child { margin-bottom: 0; }
+.markdown blockquote { margin: 7px 0 13px; background: #f4f7fb; padding: 9px 12px; border-left: 3px solid #8cb0e6; }
+.markdown a { color: #1359aa; text-underline-offset: 3px; }
+.markdown pre { overflow: auto; max-width: 100%; }
+.loading, .hint { color: #536984; font-size: 13px; }
+.bottom { padding-top: 9px; padding-bottom: 16px; }
+.actions { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 9px; }
+.actions button, .error button { border: 1px solid #cddbeb; background: white; color: #234b84; border-radius: 7px; padding: 7px 10px; }
+.composer { border: 1px solid #cbd8e9; border-radius: 13px; background: white; padding: 7px; display: flex; align-items: flex-end; gap: 6px; }
+.composer textarea { width: 100%; border: 0; resize: vertical; max-height: 150px; min-height: 44px; padding: 8px 9px; color: #16243b; background: transparent; }
+.composer textarea::placeholder { color: #596b83; }
+.primary, .actions .primary { background: #245cb5; color: white; border: 1px solid #245cb5; border-radius: 8px; }
+.primary:hover:not(:disabled), .actions .primary:hover:not(:disabled) { background: #184b99; }
+.submit { white-space: nowrap; padding: 8px 11px; }
+.hint { margin: 7px 2px 0; font-size: 12px; }
+.error { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; border: 1px solid #f2cfc3; background: #fff4ee; color: #813525; padding: 8px 10px; border-radius: 8px; margin-bottom: 8px; font-size: 13px; }
+@media (max-width: 720px) {
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .sidebar { flex-direction: row; align-items: center; justify-content: space-between; padding: 9px 15px; gap: 8px; }
+  .sidebar .trace, .sidebar .side-group, .side-footer { display: none; }
+  .brand { padding: 0; }
+  .brand-icon { width: 35px; height: 35px; }
+  .brand strong { font-size: 16px; }
+  .new-chat { width: auto; white-space: nowrap; padding: 6px 8px; }
+  .topbar { padding: 11px 15px; }
+  .content, .bottom { padding-inline: 13px; }
+  .examples { grid-template-columns: 1fr; }
+}

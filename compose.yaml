@@ -61,7 +61,8 @@ services:
 
   gateway:
     build:
-      context: ./agent-service-toolkit
+      context: .
+      dockerfile: agent-service-toolkit/Dockerfile
       args:
         PIP_INDEX_URL: ${ZHIYE_PIP_INDEX_URL:-https://pypi.org/simple}
     image: zhiye-support:local
@@ -81,25 +82,9 @@ services:
       - support-state:/var/lib/zhiye/support
     ports:
       - "127.0.0.1:${ZHIYE_GATEWAY_PORT:-18086}:8086"
+      - "127.0.0.1:${ZHIYE_UI_PORT:-18503}:8086"
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8086/openapi.json', timeout=3)"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-
-  support-ui:
-    image: zhiye-support:local
-    pull_policy: never
-    command: ["streamlit", "run", "src/support_ui.py", "--server.address", "0.0.0.0", "--server.port", "8503", "--server.headless=true", "--browser.gatherUsageStats=false"]
-    environment:
-      SUPPORT_API_URL: http://gateway:8086
-    depends_on:
-      gateway:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:${ZHIYE_UI_PORT:-18503}:8503"
-    healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8503/_stcore/health', timeout=3)"]
       interval: 5s
       timeout: 5s
       retries: 12

@@ -49,7 +49,7 @@ $env:OBS_VECTOR_BACKEND = 'qdrant'
 
 ### 3. 启动客服网关和界面
 
-从仓库根目录打开两个终端，分别运行网关和界面。
+从仓库根目录打开两个终端，分别运行网关和界面。前端使用 Node.js 24。
 
 ```powershell
 $env:KNOWLEDGE_URL = 'http://127.0.0.1:8792'
@@ -61,8 +61,10 @@ $env:LLM_API_KEY = ''
 ```
 
 ```powershell
-.\agent-service-toolkit\.venv\Scripts\python.exe -m streamlit run agent-service-toolkit/src/support_ui.py --server.address 127.0.0.1 --server.port 8503 --browser.gatherUsageStats false
+cd frontend
+npm ci
+npm run dev
 ```
 
-[打开客服页](http://127.0.0.1:8503) · [客服 API](http://127.0.0.1:8086/docs) · [知识库 API](http://127.0.0.1:8792/docs)
+[打开客服页](http://127.0.0.1:5173) · [客服 API](http://127.0.0.1:8086/docs) · [知识库 API](http://127.0.0.1:8792/docs)
 

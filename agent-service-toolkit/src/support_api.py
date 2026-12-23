@@ -14,6 +14,7 @@ from uuid import uuid4
 import aiosqlite
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field
@@ -135,3 +136,7 @@ async def chat(turn: Turn, thread: str, owner: str = Depends(owned)):
 COMMANDS = {"确认提交", "取消", "取消提交", "已解决", "重新开始", "查询工单", "重试提交",
             "创建工单", "提交工单", "转人工", "建单"}
 
+
+frontend = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+if frontend.is_dir():
+    app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")

@@ -1,0 +1,15 @@
+**
+!agent-service-toolkit/
+!agent-service-toolkit/requirements.txt
+!agent-service-toolkit/src/
+!agent-service-toolkit/src/**
+!frontend/
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/vite.config.ts
+!frontend/tsconfig.json
+!frontend/src/
+!frontend/src/**
+**/__pycache__/
+**/*.pyc
