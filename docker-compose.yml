@@ -1,0 +1,26 @@
+services:
+  zhiye:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zhiye-practice
+    ports:
+      - "127.0.0.1:18087:18087"
+    env_file:
+      - .env
+    environment:
+      # 复用宿主机已下载的 BGE-M3 与 Reranker ONNX 权重（只读挂载）
+      ZHIYE_EMBEDDINGS_DIR: /models
+      # 容器内访问宿主机本地降级模型 llama-server (8785)
+      LOCAL_LLM_BASE_URL: http://host.docker.internal:8785/v1
+    volumes:
+      - ./knowledge:/app/knowledge
+      - ../enterprise-knowledge-rag/data/embeddings:/models:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18087/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped

@@ -1,8 +1,0 @@
-id	file	section	anchors
-M06	*CV81Z-LDM*.pdf	第 30 页	卡纸指示灯|红色常亮
-T06	migrate-large-mysql-shards-to-tidb.md	第 1 步：用 Dumpling 导出全量数据备份	Dumpling 的 `-f` 参数一次导出多个分表
-T10	backup-and-restore-faq.md	当误删除或误更新数据后，如何原地快速恢复？	Flashback 功能|GC 时间内的数据到指定时间点
-T11	tidb-lightning-configuration.md	TiDB Lightning 任务配置	backend|默认值：`"local"`|物理导入模式
-T11	tidb-lightning-physical-import-mode-usage.md	配置及使用	设为 local 即使用物理导入模式|backend = "local"
-T11	tidb-lightning-physical-import-mode.md	正文	物理导入模式对应的后端模式为 `local`
-T11	tidb-lightning-distributed-import.md		"local"：物理导入模式|backend = "local"

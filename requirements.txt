@@ -1,0 +1,16 @@
+# 核心检索与建库依赖
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+numpy>=2.1,<3
+onnxruntime>=1.22,<2
+tokenizers>=0.22,<1
+qdrant-client==1.20.1
+
+# Agent 编排、鉴权、MCP 与云端路由
+httpx>=0.27,<1
+python-dotenv>=1.0,<2
+langchain-openai>=0.3
+langgraph>=0.3
+langgraph-checkpoint-sqlite>=2.0
+aiosqlite>=0.20,<1
+mcp>=2.0

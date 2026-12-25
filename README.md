@@ -1,112 +1,96 @@
-# 知页 · OBS 技术支持 Agent
+# 知页（Zhiye）· OBS Agentic RAG 技术客服与工单系统
 
-> 输入一个 OBS 使用问题，拿到可以回到 PDF 原页的排查依据。需要进一步支持时，补齐故障信息并确认生成本地工单，之后可用工单号回查。
-
-知页以华为云 OBS 公开手册为语料，演示从技术文档自助排查到工单交接的完整流程。适合用来复现片段级混合检索、带依据的客服回复，以及需要用户确认的工具写入。
-
-**Python 3.13 · FastAPI · Vue 3 · TypeScript · Vite · LangGraph · Qdrant · ONNX Runtime · MCP · SQLite**
-
-## 试一遍
-
-| 步骤 | 输入或动作 | 系统行为 |
-| --- | --- | --- |
-| 1 | OBS 分享链接打不开 | 检索 OBS 手册，展示相关原文、手册名和物理页码 |
-| 2 | 补充错误码 403 | 将错误码与上一轮问题结合，重新检索并摘录相关排查依据 |
-| 3 | 帮我创建工单 | 进入工单流程，缺少信息时追问，齐备后展示草稿 |
-| 4 | 点击确认 | LangGraph 恢复工作流，经 MCP 创建工单并读取回执。重复提交复用原工单 |
-| 5 | 查询工单 | 读取当前会话的工单，返回工单号和状态 |
-
-工单仅写入本机 SQLite，用于演示交接与状态查询。界面的「待处理」是本地状态，完整演示截至工单回查。
-
-## 系统架构
+面向华为云 OBS（对象存储服务）用户的 **Agentic RAG 技术客服与工单闭环系统**，覆盖分层文档解析建库、混合检索与消融评测、三级降级意图路由、Grounded SSE 流式生成、LangGraph 多轮状态机与人工确认护栏、MCP 幂等工单闭环、Bearer Token 鉴权及 Docker Compose 一键部署。
 
 ```mermaid
-flowchart LR
-    UI["Vue 3 客服页"] --> API["FastAPI 会话网关"]
-    API --> G["LangGraph 状态图"]
-    G --- STATE[("SQLite 会话检查点")]
-    G -->|"查手册"| KB["FastAPI 知识库"]
-    G -->|"拟工单，等待用户确认"| G
-    G -->|"确认建单 / 查询工单"| MCP["MCP 工单服务"]
-    MCP --> TICKETS[("SQLite 工单库")]
-    PDF["OBS PDF"] --> INGEST["pypdf 逐页提取与分块"]
-    INGEST --> Q[("Qdrant Local 片段索引")]
-    KB --> Q
-    Q -->|"稠密 + BM25，各取 24"| RRF["RRF 合并，最多 16 个"]
-    RRF --> R["BGE 重排，返回 Top 5"]
-    R -->|"候选、原文与页码"| G
+flowchart TD
+    UI["Vue 3 流式对话界面<br/>(Markdown + 可点击 PDF 页码)"] -->|"Bearer Token + SSE"| API["FastAPI 会话网关<br/>(sha256 哈希鉴权 + 同源托管)"]
+    API --> Router["LangChain 三级降级路由<br/>云端 27B → 本地 1.5B + 规则 → 默认查手册"]
+    Router --> Graph["LangGraph 状态机<br/>(分层记忆 + 最多 1 次自动补检 + Interrupt)"]
+    Graph --> Qdrant["Qdrant Local 双向量检索<br/>BGE-M3 1024维 + BM25 稀疏 + RRF + Rerank"]
+    Qdrant --> LLM["Grounded SSE 流式生成<br/>(带页码引用，异常降级原文摘录)"]
+    Graph -->|"draft_ticket 挂起确认 (409 版本校验)"| Confirm["人工确认提交 / 取消"]
+    Confirm -->|"确认提交"| MCP["MCP stdio 工单服务 (FastMCP / MCPServer)"]
+    MCP --> SQLite["SQLite 工单库<br/>(request_id UNIQUE 幂等 + thread 隔离 + 写后回查)"]
 ```
 
-- **客服工作流** · 使用 JSON Schema 约束意图分流，LangGraph 管理多轮状态、证据不足时的有限补检与工单确认。检索返回 Top 5，客服从靠前的两个来源选取连续原文并附页码。
-- **检索与溯源** · PDF 按物理页提取，并在页内分块。片段正文、页码、文档路径与稠密、稀疏向量一起入库。语义召回覆盖改写，BM25 保留错误码、工具名等精确线索，通过 RRF 融合后再用 BGE Reranker 排序。
-- **工单写入** · 会话令牌保护网关访问。用户确认后才调用 MCP 写入，SQLite 唯一约束处理重复提交，随后读取回执，工单查询按会话范围执行。
+## 核心设计亮点
 
-## Docker Compose 快速开始
+1. **分层文档解析与 320 词法单元切分**
+   - 高频且表格密集的《OBS 常见问题》（120 页）采用 **MinerU 2.7.6** 解析并人工核对 8 组跨页表格（231 片段）；其余 26 份 OBS 手册及 4 份 SDK Markdown 复用逐页缓存与大纲，共切分出 **21,708 片段**（`build_full_corpus.py`）。
+   - 按自然段合并，超长段按词法单元（单汉字或连续英数字串）以 `max_words=320` 切分，避免截断英文错误码与 API 名称；头部统一拼接 `title + topic/section` 保持上下文。
+2. **双路混合检索与 Qdrant 库内 RRF**
+   - 稠密路：`BGE-M3` INT8 ONNX（1024 维 L2 归一化，`Distance.DOT`）；
+   - 稀疏路：独立实现 BM25（中文 2-gram + 英文/数字/错误码正则，$k_1=1.5, b=0.75$，72,713 词项），文档侧存 TF/长度归一化权重、查询侧存 IDF 权重；
+   - 支持断点续建（每 96 条落盘 `offset.json` 与语料/模型哈希指纹校验）与 Cross-Encoder（`reranker-v2-m3-int8`）精排。
+3. **LangChain 三级降级路由 + Grounded SSE 流式回答**
+   - 路由层剥夺写库权限（仅开放 `search_manual` / `read_ticket` / `draft_ticket`），基于 `ChatOpenAI` 构建「云端 API（`max_retries=0` 防雪崩）→ 本地 `llama.cpp` + 正则纠偏 → 默认查手册」三级降级链。
+   - 前端通过 `fetch` + `ReadableStream` 消费 SSE 阶段进度（`stage`）与逐 Token 回答（`delta`），支持 `[第X页 ↗]` 直接打开内联 PDF 并定位原页；云端生成异常自动降级回原文摘录。
+4. **LangGraph 状态机 + MCP 幂等工单闭环**
+   - 状态分层存储环境偏好（`environment`）、近期追问（`recent`）和已解决问题摘要（`resolved`）；缺关键依据时最多自动补检 1 次，缺错误码时主动追问。
+   - 建单前通过 `interrupt()` 挂起草稿并校验 409 版本号；确认后由 MCP `stdio` 子进程写入 SQLite（`request_id UNIQUE` + `ON CONFLICT DO NOTHING` 保证幂等），按 `thread_id` 隔离跨会话查询，并在写后强制 `read_ticket` 回查核验。
+5. **会话鉴权与多阶段 Docker 部署**
+   - `POST /sessions` 签发随机 Token，SQLite 仅存 `sha256` 摘要与 24h 有效期，未带/错误 Token 返回 `401/403`。
+   - `Dockerfile` 采用 `node:22-slim` + `python:3.11-slim` 多阶段构建，FastAPI 同源托管 Vue 3 产物，单端口 `18087` 运行。
 
-需要已运行的 Docker Engine 和 Docker Compose。Docker Compose 启动知识库、客服网关和 llama.cpp。构建时用 Node.js 和 Vite 打包 Vue 前端，运行时由 FastAPI 同源提供页面和会话 API。宿主机只需准备 Docker、公开手册和模型文件。第一次体验可只准备一份 OBS《常见问题》。
+## 检索消融评测（实测）
 
-### 准备输入文件
+在 `obs-retrieval.tsv`（24 题，全量 21,708 片段 24/24 覆盖）上运行 `evaluate_retrieval.py` 的四路消融结果：
 
-克隆仓库后，在仓库根目录下按下表放置文件。目录不存在时先创建。
+| 检索方案 | Recall@5 | MRR@5 | P50 延迟 | 漏召回 |
+| --- | --- | --- | --- | --- |
+| `dense_only`（纯 BGE-M3） | 15/24 (62.5%) | 0.4076 | 31.5 ms | 9 题 |
+| `bm25_only`（纯 BM25） | 22/24 (91.7%) | 0.6646 | 719.0 ms | OBS03, OBS08 |
+| `hybrid_rrf`（BGE-M3 + BM25 + RRF） | **23/24 (95.8%)** | 0.6549 | **734.5 ms** | OBS08 |
+| `hybrid_rerank`（+ Cross-Encoder 重排） | 22/24 (91.7%) | 0.6333 | 6672.0 ms | OBS08, OBS16 |
 
-| 输入 | 文件位置 |
-| --- | --- |
-| [华为云 OBS 手册](https://support.huaweicloud.com/download_obs/index.html) | `docker-data/obs/*.pdf` |
-| [BGE-small-zh ONNX](https://huggingface.co/Qdrant/bge-small-zh-v1.5/tree/46fbe35fd4374a00fee7de77dfddaeb6dd6a2c59) | `docker-data/models/embedding/model_optimized.onnx` 和同目录的 `tokenizer.json` |
-| [BGE Reranker v2 M3 INT8](https://huggingface.co/onnx-community/bge-reranker-v2-m3-ONNX/tree/6f5ff65298512715a1e669753bc754d2bc8f367b) | 将 `onnx/model_int8.onnx` 放到 `docker-data/models/reranker/model.onnx`，同目录放置 `tokenizer.json` |
-| [Qwen2.5-1.5B-Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) | `docker-data/models/qwen2.5-1.5b-instruct-q4_k_m.gguf` |
+## 目录结构
 
-### 建索引并启动
-
-```sh
-docker compose run --rm --build knowledge python obs_qdrant.py build
-docker compose up --build --wait
-docker compose ps
+```text
+.
+├── app.py                      # uvicorn 启动入口
+├── build_chunks.py             # 单本 MinerU 切分与跨页回填
+├── build_full_corpus.py        # 全量 27 PDF + 4 MD 分层语料构建
+├── build_index.py              # BGE-M3 + BM25 Qdrant 持久化建库（断点续建）
+├── evaluate_retrieval.py       # 四路消融评测脚本（Recall@5 / MRR@5 / P50）
+├── backend/
+│   ├── app.py                  # FastAPI 网关（鉴权、SSE 流式、PDF 内联、静态托管）
+│   ├── config.py               # 路径与环境变量配置
+│   ├── knowledge/              # 切分、分词、BGE-M3 ONNX、BM25、Qdrant 建库与检索
+│   └── agent/                  # 三级降级路由、LangGraph 状态机、MCP 工单服务与客户端
+├── frontend/                   # Vue 3 + Vite 仿 ChatGPT 流式前端
+├── tools/knowledge/            # PDF 解析检查与跨页表格审核工具
+├── Dockerfile                  # Node + Python 多阶段构建
+├── docker-compose.yml          # 单容器同源编排（模型只读挂载、索引持久化）
+├── .env.example                # 环境变量模板
+└── requirements.txt            # Python 运行依赖
 ```
 
-打开 [客服页](http://127.0.0.1:18503) 体验。也可访问 [客服 API](http://127.0.0.1:18086/docs) 和 [知识库 API](http://127.0.0.1:18792/docs)。客户端点击引用时会打开宿主机可访问的 PDF 原页。默认端口仅绑定 `127.0.0.1`。可通过环境变量 `ZHIYE_UI_PORT`、`ZHIYE_GATEWAY_PORT` 和 `ZHIYE_KNOWLEDGE_PORT` 调整端口。
+## 快速启动
 
-输入文件以只读方式挂载。Qdrant 片段索引、SQLite 会话和工单存放在 Docker 命名卷中。运行 `docker compose down` 停止服务并保留数据。原索引只允许一个进程打开，重复构建前先停止知识库。如果更换输入文件，可用另一个 Compose 项目名（例如 `docker compose -p zhiye-next …`）在独立卷中建库。
+### 1. 准备环境变量与模型/语料
 
-构建时若 PyPI 下载较慢，可通过 `ZHIYE_PIP_INDEX_URL` 指定可访问的镜像源。
+本仓库不含原始 PDF 手册、ONNX 模型权重、本地数据库与 API Key。运行前请准备：
+- 复制 `.env.example` 为 `.env` 并填入云端 OpenAI 兼容 API（或仅启动本地 `llama-server` 走第 2 级降级）；
+- 准备 `bge-m3-int8` 与 `reranker-v2-m3-int8` ONNX 模型（放入 `knowledge/models/` 或通过 `ZHIYE_EMBEDDINGS_DIR` 指定）；
+- 运行 `build_chunks.py` / `build_full_corpus.py` 与 `build_index.py` 构建 Qdrant 索引。
 
-### 前端本地开发
+### 2. 本地开发启动
 
-使用 Node.js 24，在仓库根目录执行：
+```powershell
+# 后端 (18087)
+python -m pip install -r requirements.txt
+python -m uvicorn app:app --host 127.0.0.1 --port 18087
 
-~~~sh
+# 前端 (5173，已配置 /sessions 与 /manual 反向代理)
 cd frontend
-npm ci
+npm install
 npm run dev
-~~~
+```
 
-打开 [Vite 开发页面](http://127.0.0.1:5173)。Vite 默认将会话请求代理到 Windows 原生网关 `http://127.0.0.1:8086`。如果网关已由 Docker Compose 启动，在同一终端先将环境变量 `SUPPORT_API_URL` 设为 `http://127.0.0.1:18086`，再运行 `npm run dev`。完整原生启动及离线单测见 [Windows 原生启动](docs/native.md)。
+### 3. Docker Compose 一键部署
 
-Docker 烟测使用《常见问题》的 241 个片段，已验证混合检索、PDF 原页下载、确认建单、回查及服务重启后持久化。
-
-## 独立百题评测
-
-两种配置在同一套冻结的 100 道问答题上各发起 100 次本地 HTTP 请求。表中均为已完成的单机实测。
-
-| 指标 | 旧版文档级混合检索 | Qdrant 片段级混合检索 |
-| --- | ---: | ---: |
-| 纯检索 Recall@5 | 84% | **90%** |
-| 客服首检 Recall@5 | 80% | **85%** |
-| 客服首检 MRR@5 | 0.7165 | **0.7523** |
-| 有据回答率 | 72% | **74%** |
-| 摘录与 PDF 页码校验 | 188/188 | 188/188 |
-| 客服端到端延迟 P50 / P95 | 10.04 / 16.08 秒 | **5.58 / 6.21 秒** |
-
-有据回答率由单人按可见证据逐条复核。端到端从发出聊天请求到读完响应，排除创建会话。旧版复跑时同机有文档解析与建库任务，旧版此前低负载的 P50 / P95 为 7.116 / 9.688 秒。两组的检索粒度与嵌入模型也不同，表格反映整套配置的差异。 [评测口径、解析器对照和失败样例](docs/evaluation.md)
-
-## 代码入口与来源
-
-| 内容 | 入口 |
-| --- | --- |
-| Vue 3 客服界面 | [App.vue](frontend/src/App.vue) · [会话 API 客户端](frontend/src/api.ts) |
-| 客服会话、分流及 LangGraph 编排 | [support_api.py](agent-service-toolkit/src/support_api.py) · [support_router.py](agent-service-toolkit/src/support_router.py) · [support_agent.py](agent-service-toolkit/src/agents/support_agent.py) |
-| MCP 工单与幂等写入 | [ticket_server.py](agent-service-toolkit/src/ticket_server.py) |
-| 文档导入、片段检索及重排 | [知识库 API](enterprise-knowledge-rag/app.py) · [Qdrant 片段索引](enterprise-knowledge-rag/obs_qdrant.py) |
-| 冻结题集与复跑 | [题集](enterprise-knowledge-rag/holdout/questions.txt) · [跑测脚本](enterprise-knowledge-rag/holdout/qdrant100.py) |
-
-项目从 Agent Service Toolkit 的 FastAPI 和 LangGraph 服务骨架起步，新增面向 OBS 的客服工作流、MCP 工单、本地幂等写入，以及独立的手册检索与评测服务。上游的 MIT 许可声明保留在子目录。 [上游基线 44b86c6](https://github.com/JoshuaC215/agent-service-toolkit/tree/44b86c6) · [上游许可](agent-service-toolkit/LICENSE)
+```powershell
+docker compose up --build -d
+# 启动后访问 http://127.0.0.1:18087
+```
