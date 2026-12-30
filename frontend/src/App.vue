@@ -273,7 +273,7 @@ onMounted(() => {
 
 <template>
   <div class="layout">
-    <!-- 左侧边栏（ChatGPT 风格） -->
+    <!-- 会话侧栏 -->
     <aside v-if="sidebarOpen" class="sidebar">
       <div class="sidebar-top">
         <div class="brand">

@@ -14,6 +14,10 @@ flowchart TD
     MCP --> SQLite["SQLite 工单库<br/>(request_id UNIQUE 幂等 + thread 隔离 + 写后回查)"]
 ```
 
+## 开发范围
+
+个人独立开发的模块包括 OBS 手册解析适配、检索评测、路由降级、会话鉴权、MCP 工单确认与回查，以及 Vue 流式对话界面。文档切分与分词沿用 `enterprise-knowledge-rag` 的实现，客服流程参考 [Agent Service Toolkit](https://github.com/JoshuaC215/agent-service-toolkit)。本仓库可单独部署。
+
 ## 核心设计亮点
 
 1. **分层文档解析与 320 词法单元切分**
@@ -44,6 +48,19 @@ flowchart TD
 | `hybrid_rrf`（BGE-M3 + BM25 + RRF） | **23/24 (95.8%)** | 0.6549 | **734.5 ms** | OBS08 |
 | `hybrid_rerank`（+ Cross-Encoder 重排） | 22/24 (91.7%) | 0.6333 | 6672.0 ms | OBS08, OBS16 |
 
+上述 95.8% 对应关闭重排的实验组。服务默认开启重排，该组命中 22/24，且延迟更高。题集用于定位检索问题，不能代表线上用户分布。
+
+## 路由与工单验证
+
+使用本机 HTTP 503 端点触发云端故障，每组 4 次转本地模型、2 次继续触发规则兜底。计时从进入路由到开始构造本地客户端，完整响应耗时另列在 JSON 中。
+
+| 批次 | 默认重试 2 次 | 关闭重试 | 降级成功 | 工单边界 |
+| --- | ---: | ---: | --- | --- |
+| [首次测量](evaluation/agent_summary_initial.json) | 1366.38 ms | 236.41 ms | 两组各 6/6 | 6/6 |
+| [发布版复测](evaluation/agent_summary.json) | 1339.69 ms | 207.55 ms | 两组各 6/6 | 6/6 |
+
+运行 `python evaluate_agent.py` 需可用索引和本地模型服务。脚本复制索引，使用临时 SQLite 和真实 MCP 子进程，验证挂起、重复确认、版本冲突、跨会话访问、取消与写后回查。HTTP 409 适用于非流式 `/chat`。详细结果保存在本机 `eval_agent_report.json`。
+
 ## 目录结构
 
 ```text
@@ -52,16 +69,18 @@ flowchart TD
 ├── build_chunks.py             # 单本 MinerU 切分与跨页回填
 ├── build_full_corpus.py        # 全量 27 PDF + 4 MD 分层语料构建
 ├── build_index.py              # BGE-M3 + BM25 Qdrant 持久化建库（断点续建）
+├── evaluate_agent.py           # 云端故障注入与工单边界测试
+├── evaluation/                 # 检索题集、表格审核记录与评测摘要
 ├── evaluate_retrieval.py       # 四路消融评测脚本（Recall@5 / MRR@5 / P50）
 ├── backend/
 │   ├── app.py                  # FastAPI 网关（鉴权、SSE 流式、PDF 内联、静态托管）
 │   ├── config.py               # 路径与环境变量配置
 │   ├── knowledge/              # 切分、分词、BGE-M3 ONNX、BM25、Qdrant 建库与检索
 │   └── agent/                  # 三级降级路由、LangGraph 状态机、MCP 工单服务与客户端
-├── frontend/                   # Vue 3 + Vite 仿 ChatGPT 流式前端
-├── tools/knowledge/            # PDF 解析检查与跨页表格审核工具
+├── frontend/                   # Vue 3 + Vite 流式对话界面
+├── tools/knowledge/            # PDF 检查工具
 ├── Dockerfile                  # Node + Python 多阶段构建
-├── docker-compose.yml          # 单容器同源编排（模型只读挂载、索引持久化）
+├── docker-compose.yml          # 单容器同源编排（知识目录挂载、索引持久化）
 ├── .env.example                # 环境变量模板
 └── requirements.txt            # Python 运行依赖
 ```
@@ -73,7 +92,16 @@ flowchart TD
 本仓库不含原始 PDF 手册、ONNX 模型权重、本地数据库与 API Key。运行前请准备：
 - 复制 `.env.example` 为 `.env` 并填入云端 OpenAI 兼容 API（或仅启动本地 `llama-server` 走第 2 级降级）；
 - 准备 `bge-m3-int8` 与 `reranker-v2-m3-int8` ONNX 模型（放入 `knowledge/models/` 或通过 `ZHIYE_EMBEDDINGS_DIR` 指定）；
-- 运行 `build_chunks.py` / `build_full_corpus.py` 与 `build_index.py` 构建 Qdrant 索引。
+- 先执行 `python -m pip install -r requirements.txt`。将 OBS 手册置于 `knowledge/raw/`，FAQ 的 MinerU 输出置于 `knowledge/parsed/<标题>/auto/<标题>_content_list.json`。内置的 [表格审核记录](evaluation/table_reviews.json) 只适用于对应版本。解析块变化后需重新核对并提供 `knowledge/table_reviews.json`。
+- 单本 FAQ 依次运行 `python build_chunks.py`、`python build_index.py`。全量模式还需在其他 PDF 旁提供同名 `.pages.json`（`{"pages":[["标题","正文"]]}`），可选 `.outline.json`（`{"entries":[[1,"标题",1]]}`）及 SDK Markdown。语料与权重需自行准备。
+
+```bash
+python build_full_corpus.py
+python build_index.py --chunks knowledge/chunks_full.json --index-dir knowledge/indexes/bge-m3-full
+python evaluate_retrieval.py --chunks knowledge/chunks_full.json --index-dir knowledge/indexes/bge-m3-full
+```
+
+全量服务在 `.env` 中设置 `ZHIYE_INDEX_DIR=knowledge/indexes/bge-m3-full`。Docker 使用 `ZHIYE_INDEX_NAME=bge-m3-full`，模型放在 `knowledge/models/`。
 
 ### 2. 本地开发启动
 
@@ -84,7 +112,7 @@ python -m uvicorn app:app --host 127.0.0.1 --port 18087
 
 # 前端 (5173，已配置 /sessions 与 /manual 反向代理)
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 

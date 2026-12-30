@@ -99,7 +99,7 @@ def build(chunks: list[dict], root: Path, model_dir: Path) -> dict:
         else:
             params = db.get_collection(COLLECTION).config.params
             if not isinstance(params.vectors, dict):
-                raise ValueError("已存在的集合缺少原项目的命名稠密向量")
+                raise ValueError("已存在的集合缺少命名稠密向量")
             dense = params.vectors.get("dense")
             if (
                 dense is None
@@ -107,7 +107,7 @@ def build(chunks: list[dict], root: Path, model_dir: Path) -> dict:
                 or dense.distance != models.Distance.DOT
                 or "bm25" not in (params.sparse_vectors or {})
             ):
-                raise ValueError("已存在的集合与原项目的 dense/bm25 配置不符")
+                raise ValueError("已存在的集合与当前 dense/bm25 配置不符")
 
         write_json(marker, stamp)
         for start in range(progress, len(order), UPSERT_BATCH_SIZE):

@@ -1,5 +1,5 @@
-# Vue 3 + Vite
+# 知页 Web 客户端
 
-This template should help get you started developing with Vue 3 in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+使用 Vue 3 与 Vite。启动 [FastAPI 后端](../README.md) 后，在本目录执行 `npm ci` 和 `npm run dev`。开发服务器通过 Vite 代理访问后端。
 
-Learn more about IDE Support for Vue in the [Vue Docs Scaling up Guide](https://vuejs.org/guide/scaling-up/tooling.html#ide-support).
+执行 `npm run build` 生成 `dist/`，由 FastAPI 同源托管。

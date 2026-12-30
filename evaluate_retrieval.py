@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from qdrant_client import models
 
-from backend.config import INDEX_DIR, KNOWLEDGE_DIR, MODEL_DIR, PROJECT_ROOT
+from backend.config import INDEX_DIR, KNOWLEDGE_DIR, MODEL_DIR, PROJECT_ROOT, RERANKER_DIR
 from backend.knowledge.bm25 import sparse_query
 from backend.knowledge.embeddings import embed
 from backend.knowledge.qdrant_index import COLLECTION
@@ -23,13 +23,8 @@ from backend.knowledge.search import (
 )
 from backend.knowledge.text import passage_text
 
-DEFAULT_ORIG_EMBEDDINGS = PROJECT_ROOT.parent / "enterprise-knowledge-rag" / "data" / "embeddings"
-EVAL_TSV = PROJECT_ROOT.parent / "enterprise-knowledge-rag" / "evaluation" / "obs-retrieval.tsv"
+EVAL_TSV = PROJECT_ROOT / "evaluation" / "obs-retrieval.tsv"
 CHUNKS_FILE = KNOWLEDGE_DIR / "chunks_reviewed.json"
-
-
-def resolve_dir(local_dir: Path, fallback_name: str) -> Path:
-    return local_dir if (local_dir / "model.onnx").is_file() else DEFAULT_ORIG_EMBEDDINGS / fallback_name
 
 
 def evidence_hit(text: str, evidence_expr: str) -> bool:
@@ -128,9 +123,7 @@ def main() -> None:
     questions, total = load_covered_questions(chunks_path)
     print(f"评测题集：{EVAL_TSV.name}（总计 {total} 题，当前语料 {chunks_path.name} 覆盖 {len(questions)} 题）\n", flush=True)
 
-    model_dir = resolve_dir(MODEL_DIR, "bge-m3-int8")
-    reranker_dir = resolve_dir(KNOWLEDGE_DIR / "models" / "reranker-v2-m3-int8", "reranker-v2-m3-int8")
-    searcher = PassageSearcher(index_dir=index_dir, model_dir=model_dir, reranker_dir=reranker_dir)
+    searcher = PassageSearcher(index_dir=index_dir, model_dir=MODEL_DIR, reranker_dir=RERANKER_DIR)
     try:
         # 预热 ONNX 模型，避免首题冷启动影响 P50
         search_mode(searcher, questions[0]["question"], "hybrid_rerank", top_k=5)

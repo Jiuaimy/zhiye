@@ -55,7 +55,7 @@ def refine(issue: str, sources: list[dict]) -> str:
 
 def build_support_graph(
     search_fn: Callable[[str, int], list[dict]],
-    ticket_fn: Callable[[dict, bool], dict] | None = None,
+    ticket_fn: Callable[[dict, bool], dict],
 ) -> StateGraph:
     """构建支持多轮记忆、最多一次补检和 interrupt 人工确认的状态图。"""
 
@@ -178,13 +178,6 @@ def build_support_graph(
             "evidence": state["evidence"],
         }
         write = state["action"] == "write"
-        if ticket_fn is None:
-            # 阶段 4 占位：阶段 5 将替换为真正的 MCP + SQLite 读写与回查
-            return reply(
-                f"[阶段4占位] 准备{'写入并回查' if write else '查询'}工单，"
-                f"请求号 `{fields['request_id']}`，问题：{fields['issue']}",
-                retry=False,
-            )
         row = ticket_fn(fields, write)
         return reply(
             f"已回查本地工单 **OBS-{row['id']:05d}** · {row['status']}\n\n"

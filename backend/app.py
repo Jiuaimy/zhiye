@@ -23,24 +23,15 @@ from pydantic import BaseModel, Field
 from backend.agent.graph import build_support_graph, clean
 from backend.agent.mcp_client import call_ticket_mcp
 from backend.agent.router import route_intent, stream_rag_answer
-from backend.config import INDEX_DIR, KNOWLEDGE_DIR, MODEL_DIR, PROJECT_ROOT
+from backend.config import INDEX_DIR, KNOWLEDGE_DIR, MODEL_DIR, PROJECT_ROOT, RERANKER_DIR
 from backend.knowledge.search import PassageSearcher
 
-DEFAULT_ORIG_EMBEDDINGS = Path(
-    os.getenv("ZHIYE_EMBEDDINGS_DIR", str(PROJECT_ROOT.parent / "enterprise-knowledge-rag" / "data" / "embeddings"))
-)
 FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
 COMMANDS = {"取消", "取消提交", "已解决", "重新开始", "查询工单", "重试提交", "确认提交", "创建工单", "提交工单", "转人工", "建单"}
 SESSION_TTL_SECONDS = 86400
 
 _search_lock = Lock()
 _bearer = HTTPBearer()
-
-
-def resolve_model_dir(local_dir: Path, fallback_name: str) -> Path:
-    if (local_dir / "model.onnx").is_file():
-        return local_dir
-    return DEFAULT_ORIG_EMBEDDINGS / fallback_name
 
 
 def _token_digest(token: str) -> str:
@@ -50,9 +41,7 @@ def _token_digest(token: str) -> str:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     KNOWLEDGE_DIR.mkdir(parents=True, exist_ok=True)
-    model_dir = resolve_model_dir(MODEL_DIR, "bge-m3-int8")
-    reranker_dir = resolve_model_dir(KNOWLEDGE_DIR / "models" / "reranker-v2-m3-int8", "reranker-v2-m3-int8")
-    searcher = PassageSearcher(index_dir=INDEX_DIR, model_dir=model_dir, reranker_dir=reranker_dir)
+    searcher = PassageSearcher(index_dir=INDEX_DIR, model_dir=MODEL_DIR, reranker_dir=RERANKER_DIR)
 
     def locked_search(query: str, top_k: int) -> list[dict]:
         with _search_lock:
@@ -78,7 +67,7 @@ async def lifespan(app: FastAPI):
             searcher.close()
 
 
-app = FastAPI(title="手搓知页 · OBS Agentic RAG", lifespan=lifespan)
+app = FastAPI(title="知页 · OBS Agentic RAG", lifespan=lifespan)
 
 
 class TurnRequest(BaseModel):
@@ -111,15 +100,11 @@ async def get_default_manual_pdf():
 
 @app.get("/manual/{filename}")
 async def get_manual_pdf(filename: str):
-    # 防止路径穿越：只允许读取单层 .pdf 文件（先查本地 raw，再回退只读原仓 obs 目录）
+    # 防止路径穿越：只允许读取单层 .pdf 文件
     if Path(filename).name != filename or not filename.lower().endswith(".pdf"):
         raise HTTPException(400, "非法文件名")
-    candidates = [
-        KNOWLEDGE_DIR / "raw" / filename,
-        PROJECT_ROOT.parent / "enterprise-knowledge-rag" / "data" / "knowledge" / "obs" / filename,
-    ]
-    pdf_path = next((p for p in candidates if p.is_file()), None)
-    if pdf_path is None:
+    pdf_path = KNOWLEDGE_DIR / "raw" / filename
+    if not pdf_path.is_file():
         raise HTTPException(404, f"未找到本地手册：{filename}")
     return FileResponse(
         pdf_path,

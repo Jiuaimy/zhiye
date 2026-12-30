@@ -29,7 +29,7 @@ class RouteDecision(BaseModel):
 
 
 def apply_rules(text: str, predicted: ToolName) -> ToolName:
-    """保留原项目对两类高频误判的确定性规则兜底。"""
+    """对两类高频误判执行确定性规则纠偏。"""
     tool = predicted
     ticket = re.search(r"工单|服务单|报修|报障|申请|受理|张单|单子|旧单|支持请求", text)
     if ticket and re.search(r"流程|如何|怎么申请|不要提|先别|说明", text):

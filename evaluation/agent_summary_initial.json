@@ -1,0 +1,193 @@
+{
+  "versions": {
+    "langgraph": "1.3.6",
+    "langchain-openai": "1.8.11",
+    "openai": "2.54.0",
+    "mcp": "2.4.1",
+    "fastapi": "0.168.4"
+  },
+  "B1_method": "Loopback HTTP 503, real SDK. switch_ms from route entry to local client construction. total_ms through final rule. Warm local first. Success requires intended fallback source and correct tool with observed request count.",
+  "B2_method": "FastAPI ASGI non-streaming /chat, real lifespan + copied Qdrant index, default manual fallback with both models disabled, real LangGraph checkpoints and MCP stdio in temporary SQLite.",
+  "summary": {
+    "B1": {
+      "local_0": {
+        "n": 4,
+        "switch_ms": 348.60309993382543,
+        "total_ms": 939.8378749610856,
+        "success": 1,
+        "correct": 1
+      },
+      "local_2": {
+        "n": 4,
+        "switch_ms": 1367.8844000096433,
+        "total_ms": 1669.1587750101462,
+        "success": 1,
+        "correct": 1
+      },
+      "fallback_0": {
+        "n": 2,
+        "switch_ms": 12.023999937810004,
+        "total_ms": 752.0686998032033,
+        "success": 1,
+        "correct": 1
+      },
+      "fallback_2": {
+        "n": 2,
+        "switch_ms": 1363.3652001153678,
+        "total_ms": 1490.3516500489786,
+        "success": 1,
+        "correct": 1
+      },
+      "all_0": {
+        "n": 6,
+        "switch_ms": 236.4100666018203,
+        "total_ms": 877.2481499084582,
+        "success": 1,
+        "correct": 1
+      },
+      "all_2": {
+        "n": 6,
+        "switch_ms": 1366.3780000448849,
+        "total_ms": 1609.5564000230904,
+        "success": 1,
+        "correct": 1
+      }
+    },
+    "B2": {
+      "passed": 6,
+      "executed": 6,
+      "planned": 6,
+      "rate": 1.0
+    }
+  },
+  "B1": [
+    {
+      "target": "local",
+      "max_retries": 0,
+      "switch_ms": 1365.9707999322563,
+      "total_ms": 2941.7210000101477,
+      "cloud_calls": 1,
+      "ok": true
+    },
+    {
+      "target": "local",
+      "max_retries": 2,
+      "switch_ms": 1282.575299963355,
+      "total_ms": 1522.0546000637114,
+      "cloud_calls": 3,
+      "ok": true
+    },
+    {
+      "target": "local",
+      "max_retries": 2,
+      "switch_ms": 1503.3005999866873,
+      "total_ms": 1871.9885998871177,
+      "cloud_calls": 3,
+      "ok": true
+    },
+    {
+      "target": "local",
+      "max_retries": 0,
+      "switch_ms": 12.269399827346206,
+      "total_ms": 246.8110998161137,
+      "cloud_calls": 1,
+      "ok": true
+    },
+    {
+      "target": "local",
+      "max_retries": 0,
+      "switch_ms": 8.521100040525198,
+      "total_ms": 330.72199998423457,
+      "cloud_calls": 1,
+      "ok": true
+    },
+    {
+      "target": "local",
+      "max_retries": 2,
+      "switch_ms": 1387.3383000027388,
+      "total_ms": 1626.9388000946492,
+      "cloud_calls": 3,
+      "ok": true
+    },
+    {
+      "target": "local",
+      "max_retries": 2,
+      "switch_ms": 1298.323400085792,
+      "total_ms": 1655.6530999951065,
+      "cloud_calls": 3,
+      "ok": true
+    },
+    {
+      "target": "local",
+      "max_retries": 0,
+      "switch_ms": 7.651099935173988,
+      "total_ms": 240.0974000338465,
+      "cloud_calls": 1,
+      "ok": true
+    },
+    {
+      "target": "fallback",
+      "max_retries": 0,
+      "switch_ms": 9.836999932304025,
+      "total_ms": 1479.5209998264909,
+      "cloud_calls": 1,
+      "ok": true
+    },
+    {
+      "target": "fallback",
+      "max_retries": 2,
+      "switch_ms": 1411.783100105822,
+      "total_ms": 1436.0764999873936,
+      "cloud_calls": 3,
+      "ok": true
+    },
+    {
+      "target": "fallback",
+      "max_retries": 2,
+      "switch_ms": 1314.9473001249135,
+      "total_ms": 1544.6268001105636,
+      "cloud_calls": 3,
+      "ok": true
+    },
+    {
+      "target": "fallback",
+      "max_retries": 0,
+      "switch_ms": 14.210999943315983,
+      "total_ms": 24.61639977991581,
+      "cloud_calls": 1,
+      "ok": true
+    }
+  ],
+  "B2": [
+    {
+      "case": 1,
+      "name": "interrupt",
+      "passed": true
+    },
+    {
+      "case": 5,
+      "name": "cancel",
+      "passed": true
+    },
+    {
+      "case": 4,
+      "name": "foreign_token",
+      "passed": true
+    },
+    {
+      "case": 3,
+      "name": "concurrent_versions",
+      "passed": true
+    },
+    {
+      "case": 6,
+      "name": "read_after_write",
+      "passed": true
+    },
+    {
+      "case": 2,
+      "name": "idempotency",
+      "passed": true
+    }
+  ]
+}

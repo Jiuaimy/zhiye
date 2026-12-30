@@ -1,4 +1,4 @@
-"""MinerU 适配及来源回填，切分委托给原项目 chunk_sections。"""
+"""MinerU 适配及来源回填，使用 chunk_sections 按词法单元切分。"""
 
 import argparse
 from dataclasses import asdict
@@ -31,6 +31,8 @@ class TableText(HTMLParser):
 
 def load_table_sources(blocks: list[dict], title: str):
     reviews_path = ROOT / "knowledge" / "table_reviews.json"
+    if not reviews_path.exists():
+        reviews_path = ROOT / "evaluation" / "table_reviews.json"
     reviews = json.loads(reviews_path.read_text(encoding="utf-8"))
     source_pdf = f"knowledge/raw/{title}.pdf"
 

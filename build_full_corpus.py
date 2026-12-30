@@ -1,6 +1,6 @@
 """分层解析全量建片脚本：
-- 《对象存储服务 OBS 常见问题.pdf》沿用本练习已核对的 MinerU 2.7.6 产出（231 片段）；
-- 其余 26 份 OBS PDF 与 4 份 Markdown 复用原仓逐页缓存与大纲，统一走 320/150 词法单元切分。
+- 《对象存储服务 OBS 常见问题.pdf》沿用已核对的 MinerU 2.7.6 产出（231 片段）；
+- 其余 26 份 OBS PDF 与 4 份 Markdown 复用逐页缓存与大纲，统一走 320/150 词法单元切分。
 输出写入 knowledge/chunks_full.json，不覆盖单本 chunks_reviewed.json。
 """
 
@@ -9,11 +9,11 @@ import re
 from dataclasses import asdict
 from pathlib import Path
 
-from backend.config import KNOWLEDGE_DIR, PROJECT_ROOT
+from backend.config import KNOWLEDGE_DIR
 from backend.knowledge.chunking import chunk_sections
 from backend.knowledge.json_files import write_json
 
-ORIG_OBS_DIR = PROJECT_ROOT.parent / "enterprise-knowledge-rag" / "data" / "knowledge" / "obs"
+OBS_DIR = KNOWLEDGE_DIR / "raw"
 MINERU_FAQ_CHUNKS = KNOWLEDGE_DIR / "chunks_reviewed.json"
 OUT_PATH = KNOWLEDGE_DIR / "chunks_full.json"
 FAQ_FILENAME = "对象存储服务 OBS 常见问题.pdf"
@@ -75,8 +75,8 @@ def load_pdf_topics(path: Path, page_sections: list[tuple[str, str]]) -> dict[st
 def main() -> None:
     if not MINERU_FAQ_CHUNKS.is_file():
         raise FileNotFoundError(f"请先运行 build_chunks.py 生成 MinerU FAQ 片段：{MINERU_FAQ_CHUNKS}")
-    if not ORIG_OBS_DIR.is_dir():
-        raise FileNotFoundError(f"未找到原 OBS 手册目录：{ORIG_OBS_DIR}")
+    if not OBS_DIR.is_dir():
+        raise FileNotFoundError(f"未找到OBS 手册目录：{OBS_DIR}")
 
     # 1. 载入已核对的 MinerU《常见问题》231 片段
     mineru_chunks = json.loads(MINERU_FAQ_CHUNKS.read_text(encoding="utf-8"))
@@ -90,7 +90,7 @@ def main() -> None:
     # 2. 其余 26 份 OBS PDF 复用 *.pages.json + *.outline.json，按 320 词法单元切分
     pdf_count = 0
     pypdf_chunk_count = 0
-    for pdf_path in sorted(ORIG_OBS_DIR.glob("*.pdf")):
+    for pdf_path in sorted(OBS_DIR.glob("*.pdf")):
         if pdf_path.name == FAQ_FILENAME:
             continue
         page_sections = load_cached_pages(pdf_path)
@@ -124,7 +124,7 @@ def main() -> None:
     # 3. 4 份 Markdown SDK 说明，按 150 词法单元切分
     md_count = 0
     md_chunk_count = 0
-    for md_path in sorted(ORIG_OBS_DIR.glob("*.md")):
+    for md_path in sorted(OBS_DIR.glob("*.md")):
         title, headings = load_markdown(md_path)
         sections = [
             {

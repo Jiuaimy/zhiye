@@ -17,6 +17,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
 
 COPY app.py build_chunks.py build_index.py evaluate_retrieval.py ./
+COPY evaluation/ ./evaluation/
 COPY backend/ ./backend/
 COPY --from=frontend-builder /web/dist ./frontend/dist
 
