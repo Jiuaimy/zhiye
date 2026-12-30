@@ -1,4 +1,4 @@
-"""公式、分词及词表顺序沿用原 obs_qdrant.py 的 BM25 实现。"""
+"""计算 BM25 检索使用的词项权重。"""
 
 from collections import Counter
 from math import log1p

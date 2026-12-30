@@ -1,4 +1,4 @@
-"""OBS 客服 LangGraph 状态机：对照原 agent-service-toolkit/src/agents/support_agent.py。"""
+"""编排 OBS 排障对话、人工确认与工单操作。"""
 
 import re
 import time

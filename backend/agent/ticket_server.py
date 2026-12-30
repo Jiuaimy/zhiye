@@ -1,4 +1,4 @@
-"""本地 MCP 工单服务端（stdio），对照原 agent-service-toolkit/src/ticket_server.py。"""
+"""通过 MCP stdio 提供本地 SQLite 工单工具。"""
 
 import os
 import sqlite3

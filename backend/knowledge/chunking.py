@@ -1,4 +1,4 @@
-"""原切分算法来自 enterprise-knowledge-rag/rag.py:chunk_sections。"""
+"""按标题与词法单元切分手册正文。"""
 
 import re
 
