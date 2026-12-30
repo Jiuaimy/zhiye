@@ -45,18 +45,24 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;')
 }
 
-function renderInline(line) {
+function citationHref(source, page) {
+  return `/manual/${encodeURIComponent(source.filename)}#page=${page}`
+}
+
+function renderInline(line, citations) {
   let html = escapeHtml(line)
   html = html.replace(/`([^`]+)`/g, '<code>$1</code>')
   html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-  html = html.replace(
-    /\[第\s*(\d+)\s*页([^\]]*)\]/g,
-    '<a class="cite-badge" href="/manual/obs-faq.pdf#page=$1" target="_blank" rel="noopener">第$1页$2 ↗</a>',
-  )
+  html = html.replace(/\[来源([1-3])\]/g, (marker, id) => {
+    const source = citations[id - 1]
+    if (!source) return marker
+    const href = escapeHtml(citationHref(source, source.pages[0]))
+    return `<a href="${href}" target="_blank" rel="noopener">${escapeHtml(source.filename)} · 第${source.pages[0]}页</a>`
+  })
   return html
 }
 
-function renderMarkdown(raw) {
+function renderMarkdown(raw, citations = []) {
   if (!raw) return ''
   const lines = raw.replace(/\r\n/g, '\n').split('\n')
   const out = []
@@ -104,17 +110,17 @@ function renderMarkdown(raw) {
     }
     if (trimmed.startsWith('### ')) {
       closeLists()
-      out.push(`<h3>${renderInline(trimmed.slice(4))}</h3>`)
+      out.push(`<h3>${renderInline(trimmed.slice(4), citations)}</h3>`)
       continue
     }
     if (trimmed.startsWith('## ')) {
       closeLists()
-      out.push(`<h2>${renderInline(trimmed.slice(3))}</h2>`)
+      out.push(`<h2>${renderInline(trimmed.slice(3), citations)}</h2>`)
       continue
     }
     if (trimmed.startsWith('> ')) {
       closeLists()
-      out.push(`<blockquote>${renderInline(trimmed.slice(2))}</blockquote>`)
+      out.push(`<blockquote>${renderInline(trimmed.slice(2), citations)}</blockquote>`)
       continue
     }
     const ulMatch = trimmed.match(/^[-*•]\s+(.*)$/)
@@ -127,7 +133,7 @@ function renderMarkdown(raw) {
         out.push('<ul>')
         inUl = true
       }
-      out.push(`<li>${renderInline(ulMatch[1])}</li>`)
+      out.push(`<li>${renderInline(ulMatch[1], citations)}</li>`)
       continue
     }
     const olMatch = trimmed.match(/^(\d+)\.\s+(.*)$/)
@@ -140,11 +146,11 @@ function renderMarkdown(raw) {
         out.push(`<ol start="${olMatch[1]}">`)
         inOl = true
       }
-      out.push(`<li>${renderInline(olMatch[2])}</li>`)
+      out.push(`<li>${renderInline(olMatch[2], citations)}</li>`)
       continue
     }
     closeLists()
-    out.push(`<p>${renderInline(trimmed)}</p>`)
+    out.push(`<p>${renderInline(trimmed, citations)}</p>`)
   }
   closeLists()
   if (inCode && codeLines.length) {
@@ -234,6 +240,8 @@ async function sendText(rawText) {
         const payload = JSON.parse(dataLine)
         if (eventName === 'stage') {
           stageText.value = payload.text
+        } else if (eventName === 'citations') {
+          aiMsg.citations = payload.items
         } else if (eventName === 'delta') {
           aiMsg.text += payload.text
           session.messages = [...session.messages]
@@ -384,8 +392,16 @@ onMounted(() => {
                 <div
                   v-if="m.text"
                   class="md-body"
-                  v-html="renderMarkdown(m.text)"
+                  v-html="renderMarkdown(m.text, m.citations)"
                 ></div>
+                <div v-if="m.citations?.some(Boolean)" class="manual-sources">
+                  <template v-for="(source, i) in m.citations" :key="i">
+                    <template v-if="source">
+                      <a v-for="page in source.pages" :key="page" :href="citationHref(source, page)"
+                         target="_blank" rel="noopener">来源{{ i + 1 }} · {{ source.filename }} · 第{{ page }}页</a>
+                    </template>
+                  </template>
+                </div>
                 <div
                   v-if="loading && idx === currentSession.messages.length - 1"
                   class="stage-indicator"
@@ -980,4 +996,5 @@ onMounted(() => {
   color: #9ca3af;
   margin: 8px 0 0 0;
 }
+.manual-sources { display: grid; gap: 0.35rem; font-size: 0.85rem; }
 </style>

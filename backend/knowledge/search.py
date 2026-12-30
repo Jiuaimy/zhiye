@@ -47,6 +47,20 @@ def obs_query(question: str) -> str:
     return " ".join([question, *extras])
 
 
+def pdf_citation(chunk: dict) -> dict | None:
+    filename = chunk.get("filename") or Path(chunk.get("source_pdf") or "").name
+    if not filename.lower().endswith(".pdf") or Path(filename).name != filename:
+        return None
+    pages = chunk.get("pages") or [chunk.get("page")]
+    pages = sorted({page for page in pages if type(page) is int and page > 0})
+    if not pages:
+        match = re.search(r"第\s*([1-9]\d*)\s*页", chunk["section"])
+        if not match:
+            return None
+        pages = [int(match[1])]
+    return {"filename": filename, "pages": pages}
+
+
 class PassageSearcher:
     def __init__(
         self,
@@ -112,6 +126,7 @@ class PassageSearcher:
                 "title": chunk["title"],
                 "section": chunk["section"],
                 "pages": chunk.get("pages", []),
+                "citation": pdf_citation(chunk),
                 "matched_terms": matched[:8],
                 "text": chunk["text"],
             })

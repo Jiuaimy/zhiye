@@ -16,7 +16,7 @@ flowchart TD
 
 ## 开发范围
 
-个人独立开发的模块包括 OBS 手册解析适配、检索评测、路由降级、会话鉴权、MCP 工单确认与回查，以及 Vue 流式对话界面。文档切分与分词沿用 `enterprise-knowledge-rag` 的实现，客服流程参考 [Agent Service Toolkit](https://github.com/JoshuaC215/agent-service-toolkit)。本仓库可单独部署。
+个人独立开发的模块包括 OBS 手册解析适配、检索评测、路由降级、会话鉴权、MCP 工单确认与回查，以及 Vue 流式对话界面。
 
 ## 核心设计亮点
 
@@ -29,7 +29,7 @@ flowchart TD
    - 支持断点续建（每 96 条落盘 `offset.json` 与语料/模型哈希指纹校验）与 Cross-Encoder（`reranker-v2-m3-int8`）精排。
 3. **LangChain 三级降级路由 + Grounded SSE 流式回答**
    - 路由层剥夺写库权限（仅开放 `search_manual` / `read_ticket` / `draft_ticket`），基于 `ChatOpenAI` 构建「云端 API（`max_retries=0` 防雪崩）→ 本地 `llama.cpp` + 正则纠偏 → 默认查手册」三级降级链。
-   - 前端通过 `fetch` + `ReadableStream` 消费 SSE 阶段进度（`stage`）与逐 Token 回答（`delta`），支持 `[第X页 ↗]` 直接打开内联 PDF 并定位原页；云端生成异常自动降级回原文摘录。
+   - 前端通过 `fetch` + `ReadableStream` 消费 SSE 阶段进度（`stage`）与逐 Token 回答（`delta`），支持按引用片段打开对应手册的物理页；云端生成异常自动降级回原文摘录。
 4. **LangGraph 状态机 + MCP 幂等工单闭环**
    - 状态分层存储环境偏好（`environment`）、近期追问（`recent`）和已解决问题摘要（`resolved`）；缺关键依据时最多自动补检 1 次，缺错误码时主动追问。
    - 建单前通过 `interrupt()` 挂起草稿并校验 409 版本号；确认后由 MCP `stdio` 子进程写入 SQLite（`request_id UNIQUE` + `ON CONFLICT DO NOTHING` 保证幂等），按 `thread_id` 隔离跨会话查询，并在写后强制 `read_ticket` 回查核验。

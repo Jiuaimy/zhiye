@@ -219,6 +219,7 @@ async def session_chat_stream(thread: str, turn: TurnRequest, _owner: str = Depe
 
             sources = result.get("sources") or []
             if not interrupts and trace["tool"] == "search_manual" and sources:
+                yield _sse("citations", {"items": [s.get("citation") for s in sources[:3]]})
                 yield _sse("stage", {"text": "3/3 正在基于手册证据流式生成排查建议..."})
                 try:
                     async for token in stream_rag_answer(
